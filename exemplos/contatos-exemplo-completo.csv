@@ -1,0 +1,18 @@
+﻿nome;telefone;email;empresa;cargo;data_jantar;ocasiao;pessoas;cidade;observacoes
+Mariana Lopes;(11) 90000-0001;mariana.lopes@exemplo.com;Vetor Logística;Diretora de RH;2025-12-12;Confraternização de fim de ano;40;São Paulo;Pediu menu sem glúten para parte da equipe
+Ricardo Tanaka;(11) 90000-0002;ricardo.tanaka@exemplo.com;Brisa Seguros;Head de Vendas;2026-03-20;Premiação do time comercial;18;São Paulo;Adorou o risoto de cogumelos
+Fernanda Alves;(21) 90000-0003;fernanda.alves@exemplo.com;Grupo Altamira;Gerente de Eventos;2025-09-05;Jantar com clientes VIP;25;Rio de Janeiro;Organiza 3 ou 4 eventos por ano
+Paulo Menezes;(11) 90000-0004;paulo@exemplo.com;Nuvem Clara Tecnologia;CEO;2026-05-15;Aniversário de 10 anos da empresa;60;São Paulo;Evento no terraço do escritório
+Juliana Prado;(31) 90000-0005;juliana.prado@exemplo.com;Monteverde Advogados;Assistente Executiva;2026-01-28;Jantar de sócios;12;Belo Horizonte;Quem decide é o sócio Dr. Henrique
+Carlos Eduardo Reis;;carlos.reis@exemplo.com;Lume Cosméticos;Coordenador de Marketing;2025-11-07;Lançamento de produto;35;São Paulo;Só temos o e-mail dele
+Beatriz Nogueira;11 90000-0007;beatriz.n@exemplo.com;Farol Engenharia;Gerente de Projetos;2026-02-14;Fechamento de obra;22;Campinas;Pediu opção vegetariana para metade do grupo
+André Figueiredo;+55 11 90000-0008;andre.f@exemplo.com;Orbe Capital;Sócio;2025-10-30;Jantar com investidores;10;São Paulo;Muito exigente com vinhos, elogiou a harmonização
+Camila Rocha;(41) 90000-0009;camila.rocha@exemplo.com;Pinhal Alimentos;Analista de Comunicação Interna;2026-04-11;Kick-off anual;80;Curitiba;Quem aprova orçamento é a diretora Sandra
+Eduardo Martins;(11) 90000-0010;eduardo.martins@exemplo.com;Trilha Educação;Diretor Financeiro;2025-08-22;Jantar de diretoria;8;São Paulo;
+Larissa Campos;(11) 90000-0011;larissa@exemplo.com;Vento Sul Turismo;Fundadora;2026-06-06;Festa junina corporativa;45;São Paulo;Quer repetir em 2027 com mais gente
+Thiago Barros;(19) 9000-0012;thiago.barros@exemplo.com;Cerne Agro;Gerente Regional;2025-12-05;Confraternização de fim de ano;30;Ribeirão Preto;Telefone parece incompleto
+Patrícia Sousa;(11) 90000-0013;patricia.sousa@exemplo.com;Âmbar Saúde;Diretora de Pessoas;2026-03-08;Dia da Mulher;55;São Paulo;Adorou a sobremesa de maracujá
+Gustavo Henrique Lima;(21) 90000-0014;gustavo.lima@exemplo.com;Maré Energia;Coordenador de Eventos;2025-11-21;Convenção de vendas;120;Rio de Janeiro;Maior evento que já fizemos com eles
+Renata Oliveira;(11) 90000-0015;;Pátio Arquitetura;Sócia;2026-05-02;Jantar de inauguração do escritório;20;São Paulo;Conhecida por indicar fornecedores para outras empresas
+Felipe Duarte;(11) 90000-0016;felipe.duarte@exemplo.com;Brisa Seguros;Gerente Comercial;2026-03-20;Premiação do time comercial;18;São Paulo;Estava no mesmo jantar do Ricardo
+Mariana Lopes;11900000001;mariana.lopes@exemplo.com;Vetor Logística;Diretora de RH e Cultura;;;;;Linha duplicada de propósito para testar a atualização
