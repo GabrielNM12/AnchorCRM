@@ -3,7 +3,8 @@
 import { useState } from "react";
 import type { Campaign, CampaignMessage, Contact, MessageStatus, Profile } from "@/lib/types";
 import { MESSAGE_STATUS } from "@/lib/types";
-import { formatPhone, normalizePhone, whatsappLink } from "@/lib/phone";
+import { formatPhone, hasMultiplePhones, normalizePhone, whatsappLink } from "@/lib/phone";
+import { shareableExtras } from "@/lib/privacy";
 import { Badge, Button, Select, Textarea, cx } from "@/components/ui";
 
 export type MessageRow = CampaignMessage & { contact: Contact };
@@ -21,8 +22,8 @@ function prettyKey(k: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 function prettyValue(v: string) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : v;
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?$/.exec(v);
+  return m ? `${m[3]}/${m[2]}/${m[1]}${m[4] ? ` ${m[4]}` : ""}` : v;
 }
 
 export function MessageCard({
@@ -66,9 +67,8 @@ export function MessageCard({
 
   const context = [
     c.notes && ["Observações", c.notes],
-    ...Object.entries(c.extra ?? {})
-      .filter(([k, v]) => v && !/(mail|tel|fone|whats|celular|phone)/i.test(k))
-      .slice(0, 5)
+    ...shareableExtras(c.extra)
+      .slice(0, 6)
       .map(([k, v]) => [prettyKey(k), prettyValue(v)]),
   ].filter(Boolean) as [string, string][];
 
@@ -156,6 +156,11 @@ export function MessageCard({
         <span className={cx("tabular text-[13px]", !phoneOk && "font-medium text-warn")}>
           {phoneOk ? formatPhone(c.phone) : "Sem WhatsApp válido"}
         </span>
+        {phoneOk && hasMultiplePhones(c.phone) && (
+          <span className="text-xs text-muted" title={c.phone}>
+            (1º celular de {c.phone})
+          </span>
+        )}
         <span className={cx("tabular text-xs", text.length > campaign.maxChars ? "text-warn" : "text-muted")}>
           {text.length}/{campaign.maxChars} caracteres
         </span>

@@ -102,7 +102,7 @@ export function ContactsView() {
           <>
             <Button onClick={() => setEditing({ contact: null })}>Novo contato</Button>
             <Button variant="primary" onClick={() => setImportOpen(true)}>
-              Importar CSV
+              Importar planilha
             </Button>
           </>
         }
@@ -144,7 +144,7 @@ export function ContactsView() {
             title="Nenhum contato ainda"
             action={
               <Button variant="primary" onClick={() => setImportOpen(true)}>
-                Importar CSV
+                Importar planilha
               </Button>
             }
           >

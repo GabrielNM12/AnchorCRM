@@ -9,11 +9,13 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.7.0",
     "geist": "^1.9.2",
     "next": "16.4.6",
     "papaparse": "^5.7.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "read-excel-file": "9.3.14",
     "server-only": "^0.0.1"
   },
   "devDependencies": {

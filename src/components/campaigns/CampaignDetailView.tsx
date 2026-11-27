@@ -246,7 +246,7 @@ export function CampaignDetailView({ id }: { id: string }) {
             >
               Configurações
             </Button>
-            <Button onClick={() => setImportOpen(true)}>Importar CSV</Button>
+            <Button onClick={() => setImportOpen(true)}>Importar planilha</Button>
             <Button variant="primary" onClick={() => setAddOpen(true)}>
               Adicionar contatos
             </Button>
@@ -300,7 +300,7 @@ export function CampaignDetailView({ id }: { id: string }) {
             </div>
             {!ai.loading && !aiReady && (
               <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
-                A IA está desligada. Coloque sua chave do Grok em <code>XAI_API_KEY</code> no arquivo <code>.env.local</code> e
+                A IA está desligada. Coloque sua chave da API do Claude em <code>ANTHROPIC_API_KEY</code> no arquivo <code>.env.local</code> e
                 reinicie o servidor. Enquanto isso, dá para escrever as mensagens à mão.
               </p>
             )}
@@ -329,14 +329,14 @@ export function CampaignDetailView({ id }: { id: string }) {
             title="Nenhum contato nesta campanha"
             action={
               <div className="flex gap-2">
-                <Button onClick={() => setImportOpen(true)}>Importar CSV</Button>
+                <Button onClick={() => setImportOpen(true)}>Importar planilha</Button>
                 <Button variant="primary" onClick={() => setAddOpen(true)}>
                   Adicionar da base
                 </Button>
               </div>
             }
           >
-            Adicione contatos que já estão na base ou importe um CSV direto para esta campanha.
+            Adicione contatos que já estão na base ou importe uma planilha (Excel ou CSV) direto para esta campanha.
           </EmptyState>
         ) : (
           <>

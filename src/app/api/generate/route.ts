@@ -8,7 +8,7 @@ const MAX_PER_REQUEST = 12;
 const BATCH = 6;
 
 /**
- * Gera mensagens com o Grok para os ids informados: { messageIds: string[] }.
+ * Gera mensagens com o Claude para os ids informados: { messageIds: string[] }.
  * Cada mensagem é escrita na voz do perfil escolhido para ela
  * (ou do perfil padrão da campanha).
  */

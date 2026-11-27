@@ -6,9 +6,10 @@ import {
   FIELD_LABELS,
   guessMapping,
   parseCsv,
-  readFileText,
+  readSpreadsheet,
   type MappedField,
   type ParsedCsv,
+  type SheetFile,
 } from "@/lib/csv";
 import { normalizePhone } from "@/lib/phone";
 import type { CampaignSummary } from "@/lib/types";
@@ -36,6 +37,8 @@ export function ImportCsvModal({
   defaultCampaignId?: string;
 }) {
   const [csv, setCsv] = useState<ParsedCsv | null>(null);
+  const [sheets, setSheets] = useState<SheetFile["sheets"]>([]);
+  const [sheetIdx, setSheetIdx] = useState(0);
   const [fileName, setFileName] = useState("");
   const [paste, setPaste] = useState("");
   const [mapping, setMapping] = useState<Record<MappedField, string>>(guessMapping([]));
@@ -49,6 +52,8 @@ export function ImportCsvModal({
 
   const reset = () => {
     setCsv(null);
+    setSheets([]);
+    setSheetIdx(0);
     setFileName("");
     setPaste("");
     setError(null);
@@ -60,21 +65,33 @@ export function ImportCsvModal({
     onClose();
   };
 
-  const load = (text: string, name: string) => {
-    setError(null);
-    const parsed = parseCsv(text);
+  const applySheet = (parsed: ParsedCsv) => {
     if (!parsed.columns.length || !parsed.rows.length) {
       setError("Não encontrei linhas. Confira se a primeira linha tem os títulos das colunas.");
+      setCsv(null);
       return;
     }
+    setError(null);
     setCsv(parsed);
-    setFileName(name);
     setMapping(guessMapping(parsed.columns));
+  };
+
+  const loadFile = (file: SheetFile, name: string) => {
+    setFileName(name);
+    setSheets(file.sheets);
+    const first = Math.max(0, file.sheets.findIndex((s) => s.data.rows.length));
+    setSheetIdx(first);
+    if (file.sheets[first]) applySheet(file.sheets[first].data);
+    else setError("A planilha está vazia.");
   };
 
   const onFile = async (file?: File | null) => {
     if (!file) return;
-    load(await readFileText(file), file.name);
+    try {
+      loadFile(await readSpreadsheet(file), file.name);
+    } catch (e) {
+      setError((e as Error).message || "Não consegui ler o arquivo.");
+    }
   };
 
   const mapped = useMemo(() => {
@@ -116,7 +133,7 @@ export function ImportCsvModal({
     <Modal
       open={open}
       onClose={close}
-      title="Importar contatos de CSV"
+      title="Importar contatos (CSV ou Excel)"
       wide
       footer={
         result ? (
@@ -166,12 +183,12 @@ export function ImportCsvModal({
                 over ? "border-brand bg-brand-soft" : "border-line bg-canvas",
               )}
             >
-              <span className="font-semibold">Arraste o arquivo CSV aqui</span>
-              <span className="text-sm text-muted">ou clique para escolher. Aceita separador vírgula, ponto e vírgula ou tab.</span>
+              <span className="font-semibold">Arraste a planilha aqui</span>
+              <span className="text-sm text-muted">ou clique para escolher. Aceita Excel (.xlsx) e CSV com vírgula, ponto e vírgula ou tab.</span>
               <input
                 id="csv-file"
                 type="file"
-                accept=".csv,.tsv,.txt,text/csv"
+                accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="sr-only"
                 onChange={(e) => {
                   onFile(e.target.files?.[0]);
@@ -183,7 +200,7 @@ export function ImportCsvModal({
               <Textarea id="csv-paste" rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} />
             </Field>
             <div>
-              <Button onClick={() => paste.trim() && load(paste, "Texto colado")} disabled={!paste.trim()}>
+              <Button onClick={() => paste.trim() && loadFile({ sheets: [{ name: "Texto colado", data: parseCsv(paste) }] }, "Texto colado")} disabled={!paste.trim()}>
                 Usar texto colado
               </Button>
             </div>
@@ -193,6 +210,27 @@ export function ImportCsvModal({
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-semibold">{fileName}</span>
               <Badge>{csv.rows.length} linhas</Badge>
+              {sheets.length > 1 && (
+                <label className="ml-auto flex items-center gap-2">
+                  <span className="text-muted">Aba</span>
+                  <Select
+                    aria-label="Aba da planilha"
+                    value={sheetIdx}
+                    onChange={(e) => {
+                      const i = Number(e.target.value);
+                      setSheetIdx(i);
+                      applySheet(sheets[i].data);
+                    }}
+                    className="w-auto py-1 text-[13px]"
+                  >
+                    {sheets.map((s, i) => (
+                      <option key={s.name} value={i}>
+                        {s.name} ({s.data.rows.length})
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              )}
               <Badge tone={validPhones ? "wa" : "warn"}>{validPhones} com WhatsApp válido</Badge>
             </div>
 

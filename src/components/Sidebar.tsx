@@ -17,7 +17,7 @@ const NAV = [
   {
     href: "/contatos",
     label: "Contatos",
-    desc: "Base de leads e importação CSV",
+    desc: "Base de leads e importação de planilhas",
     icon: (
       <path d="M16 19v-1.5A3.5 3.5 0 0 0 12.5 14h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm10 8v-1.5a3.5 3.5 0 0 0-2.5-3.35M15 5.15a3 3 0 0 1 0 5.7" />
     ),
@@ -67,7 +67,7 @@ function ActiveNav() {
 }
 
 function AiStatus() {
-  const [status, setStatus] = useState<{ configured: boolean; model: string } | null>(null);
+  const [status, setStatus] = useState<{ configured: boolean; model: string; provider: string } | null>(null);
   useEffect(() => {
     fetch("/api/status", { cache: "no-store" })
       .then((r) => r.json())
@@ -79,10 +79,10 @@ function AiStatus() {
     <div className="rounded-lg bg-white/5 px-3 py-2.5 text-xs">
       <div className="flex items-center gap-2 font-semibold text-white">
         <span className={cx("h-2 w-2 rounded-full", status.configured ? "bg-emerald-400" : "bg-amber-400")} />
-        {status.configured ? "Grok conectado" : "Grok não configurado"}
+        {status.configured ? `${status.provider} conectado` : `${status.provider} não configurado`}
       </div>
       <p className="mt-0.5 text-white/50">
-        {status.configured ? `Modelo: ${status.model}` : "Defina XAI_API_KEY no .env.local"}
+        {status.configured ? `Modelo: ${status.model}` : "Defina ANTHROPIC_API_KEY no .env.local"}
       </p>
     </div>
   );

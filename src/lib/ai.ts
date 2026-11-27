@@ -1,19 +1,20 @@
 import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
 import type { Campaign, Contact, Profile } from "./types";
+import { shareableExtras } from "./privacy";
 
 /**
- * Cliente da API do Grok (xAI). A API é compatível com o formato da OpenAI
- * (POST /chat/completions). Configure no .env.local:
- *   XAI_API_KEY=xai-...
- *   XAI_MODEL=grok-4.7            (opcional)
- *   XAI_BASE_URL=https://api.x.ai/v1   (opcional)
+ * Cliente da API do Claude (Anthropic), via SDK oficial.
+ * Configure no .env.local:
+ *   ANTHROPIC_API_KEY=sk-ant-...
+ *   ANTHROPIC_MODEL=claude-sonnet-5-5   (opcional; ex.: claude-haiku-5-5 para custo menor)
  */
-const BASE_URL = (process.env.XAI_BASE_URL || "https://api.x.ai/v1").replace(/\/+$/, "");
-const MODEL = process.env.XAI_MODEL || "grok-4.7";
-const TIMEOUT_MS = Number(process.env.XAI_TIMEOUT_MS || 120_000);
+const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+const TIMEOUT_MS = Number(process.env.ANTHROPIC_TIMEOUT_MS || 120_000);
+const PROVIDER = "Claude";
 
 export function aiStatus() {
-  return { configured: Boolean(process.env.XAI_API_KEY), model: MODEL, provider: "Grok (xAI)" };
+  return { configured: Boolean(process.env.ANTHROPIC_API_KEY), model: MODEL, provider: PROVIDER };
 }
 
 export class AiError extends Error {
@@ -22,54 +23,83 @@ export class AiError extends Error {
   }
 }
 
-interface ChatMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
-}
-
-export async function chat(messages: ChatMessage[]): Promise<string> {
-  const key = process.env.XAI_API_KEY;
-  if (!key) {
+let client: Anthropic | null = null;
+function getClient() {
+  if (!process.env.ANTHROPIC_API_KEY) {
     throw new AiError(
-      "A chave da API do Grok não está configurada. Defina XAI_API_KEY no arquivo .env.local e reinicie o servidor.",
+      "A chave da API do Claude não está configurada. Defina ANTHROPIC_API_KEY no arquivo .env.local e reinicie o servidor.",
       503,
     );
   }
+  // O SDK já repete sozinho chamadas com falha temporária (rede, 429, 5xx)
+  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: TIMEOUT_MS, maxRetries: 2 });
+  return client;
+}
 
-  const body: Record<string, unknown> = { model: MODEL, messages };
-  if (process.env.XAI_TEMPERATURE) body.temperature = Number(process.env.XAI_TEMPERATURE);
+function explain(err: unknown): AiError {
+  if (err instanceof Anthropic.APIConnectionError)
+    return new AiError(`Não consegui falar com a API do Claude: ${err.message}`, 502);
+  if (err instanceof Anthropic.APIError) {
+    const detail = (err.message || "").slice(0, 300);
+    const hint =
+      err.status === 401
+        ? "Confira se a ANTHROPIC_API_KEY está correta."
+        : err.status === 403
+          ? "A chave não tem permissão para este uso."
+          : err.status === 404
+            ? `Confira se o modelo "${MODEL}" existe (ANTHROPIC_MODEL).`
+            : err.status === 429
+              ? "Limite de uso atingido; espere um pouco e tente de novo."
+              : err.status === 400 && /credit|balance/i.test(detail)
+                ? "Sem créditos na conta: adicione em platform.claude.com, em Billing."
+                : err.status && err.status >= 500
+                  ? "A API está instável no momento; tente de novo em instantes."
+                  : "";
+    return new AiError(`A API do Claude respondeu ${err.status ?? "com erro"}. ${hint} ${detail}`.trim(), err.status === 429 ? 429 : 502);
+  }
+  return new AiError(`Erro ao chamar a IA: ${(err as Error).message}`, 502);
+}
 
-  let res: Response;
+/** Pede ao Claude uma resposta em JSON que segue o schema informado. */
+async function askJson(system: string, user: string, schema: Record<string, unknown>): Promise<string> {
+  const anthropic = getClient();
+  let res: Anthropic.Message;
   try {
-    res = await fetch(`${BASE_URL}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      cache: "no-store",
+    res = await anthropic.messages.create({
+      model: MODEL,
+      max_tokens: 4096,
+      system,
+      messages: [{ role: "user", content: user }],
+      output_config: { format: { type: "json_schema", schema } },
     });
   } catch (err) {
-    throw new AiError(`Não consegui falar com a API do Grok: ${(err as Error).message}`, 502);
+    throw explain(err);
   }
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    const hint =
-      res.status === 401 || res.status === 403
-        ? " Confira se a XAI_API_KEY está correta."
-        : res.status === 429
-          ? " Limite de uso atingido; espere um pouco e tente de novo."
-          : res.status === 404
-            ? ` Confira se o modelo "${MODEL}" existe na sua conta (XAI_MODEL).`
-            : "";
-    throw new AiError(`A API do Grok respondeu ${res.status}.${hint} ${detail.slice(0, 300)}`.trim(), res.status === 429 ? 429 : 502);
-  }
-
-  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const content = json.choices?.[0]?.message?.content;
-  if (!content) throw new AiError("A API do Grok respondeu sem conteúdo.", 502);
-  return content;
+  if (res.stop_reason === "max_tokens")
+    throw new AiError("A resposta da IA foi cortada por ser longa demais. Tente com menos contatos ou mensagens mais curtas.", 502);
+  if (res.stop_reason === "refusal")
+    throw new AiError("O Claude recusou escrever estas mensagens. Revise o objetivo e as instruções da campanha.", 422);
+  const text = res.content.find((b) => b.type === "text");
+  if (!text || text.type !== "text" || !text.text.trim()) throw new AiError("A API do Claude respondeu sem conteúdo.", 502);
+  return text.text;
 }
+
+const MESSAGES_SCHEMA = {
+  type: "object",
+  properties: {
+    mensagens: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { id: { type: "string" }, mensagem: { type: "string" } },
+        required: ["id", "mensagem"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["mensagens"],
+  additionalProperties: false,
+};
 
 /** Extrai um array JSON de uma resposta que pode vir com texto ou ```json em volta. */
 export function parseJsonArray(text: string): unknown[] {
@@ -111,11 +141,8 @@ function contactPayload(c: Contact, id: string) {
   if (c.company) o.empresa = c.company;
   if (c.jobTitle) o.cargo = c.jobTitle;
   if (c.notes) o.observacoes = c.notes;
-  for (const [k, v] of Object.entries(c.extra || {})) {
-    // telefone, e-mail e documentos nunca vão para a IA
-    if (/(mail|tel|fone|whats|celular|phone|cpf|rg)/i.test(k)) continue;
-    if (v && v.trim()) o[k] = v.trim();
-  }
+  // telefone, e-mail, documentos e endereço nunca vão para a IA
+  for (const [k, v] of shareableExtras(c.extra)) o[k] = v.trim();
   return o;
 }
 
@@ -126,10 +153,8 @@ export async function writeMessages(args: {
 }): Promise<{ id: string; message: string }[]> {
   const { campaign, profile, items } = args;
 
-  const system = [
-    "Você escreve mensagens de WhatsApp para reativar contatos antigos de forma pessoal e humana.",
-    "Responda sempre somente com JSON válido, sem texto antes ou depois.",
-  ].join(" ");
+  const system =
+    "Você escreve mensagens de WhatsApp para reativar contatos antigos de forma pessoal e humana.";
 
   const user = [
     "QUEM ENVIA",
@@ -154,13 +179,10 @@ export async function writeMessages(args: {
     "CONTATOS (JSON)",
     JSON.stringify(items.map((i) => contactPayload(i.contact, i.id)), null, 1),
     "",
-    'Formato da resposta: um array JSON com um item por contato: [{"id":"<id>","mensagem":"<texto>"}]',
+    "Devolva uma mensagem para cada contato, usando o mesmo id recebido.",
   ].join("\n");
 
-  const text = await chat([
-    { role: "system", content: system },
-    { role: "user", content: user },
-  ]);
+  const text = await askJson(system, user, MESSAGES_SCHEMA);
 
   const ids = new Set(items.map((i) => i.id));
   return parseJsonArray(text)
