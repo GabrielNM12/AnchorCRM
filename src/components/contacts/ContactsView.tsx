@@ -87,8 +87,12 @@ export function ContactsView() {
 
   const removeSelected = async () => {
     if (!(await confirm(`Excluir ${selected.size} contatos? Eles também saem de todas as campanhas.`))) return;
-    for (const id of selected) await api(`/api/contacts/${id}`, { method: "DELETE" }).catch(() => null);
-    toast("Contatos excluídos");
+    try {
+      const r = await api<{ deleted: number }>("/api/contacts", { method: "DELETE", body: { ids: [...selected] } });
+      toast(`${r.deleted} contatos excluídos`);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
     setSelected(new Set());
     refresh();
   };

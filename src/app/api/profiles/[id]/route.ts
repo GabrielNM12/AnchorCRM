@@ -1,30 +1,19 @@
-import { mutate } from "@/lib/db";
-import { handle, HttpError, json, readBody } from "@/lib/http";
-import { sanitizeProfile } from "@/lib/services";
+import { deleteProfile, updateProfile } from "@/lib/data";
+import { handle, json, readBody } from "@/lib/http";
+import { createClient } from "@/lib/supabase/server";
 
 export async function PATCH(req: Request, ctx: RouteContext<"/api/profiles/[id]">) {
   return handle(async () => {
     const { id } = await ctx.params;
-    const body = await readBody(req);
-    const profile = await mutate((db) => {
-      const i = db.profiles.findIndex((p) => p.id === id);
-      if (i < 0) throw new HttpError("Perfil não encontrado.", 404);
-      db.profiles[i] = sanitizeProfile(body, db.profiles[i]);
-      return db.profiles[i];
-    });
-    return json(profile);
+    return json(await updateProfile(await createClient(), id, await readBody(req)));
   });
 }
 
+/** Ao excluir, campanhas e mensagens que usavam o perfil ficam sem perfil (regra do banco). */
 export async function DELETE(_req: Request, ctx: RouteContext<"/api/profiles/[id]">) {
   return handle(async () => {
     const { id } = await ctx.params;
-    await mutate((db) => {
-      if (!db.profiles.some((p) => p.id === id)) throw new HttpError("Perfil não encontrado.", 404);
-      db.profiles = db.profiles.filter((p) => p.id !== id);
-      for (const c of db.campaigns) if (c.defaultProfileId === id) c.defaultProfileId = null;
-      for (const m of db.messages) if (m.profileId === id) m.profileId = null;
-    });
+    await deleteProfile(await createClient(), id);
     return json({ ok: true });
   });
 }

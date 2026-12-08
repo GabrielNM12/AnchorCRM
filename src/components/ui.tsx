@@ -201,9 +201,9 @@ export function Modal({
     <dialog
       ref={ref}
       onClose={onClose}
-      onClick={(e) => {
-        if (e.target === ref.current) onClose();
-      }}
+      // Sem fechar ao clicar fora: evita perder o formulário por um clique
+      // acidental (ou ao soltar o mouse fora depois de selecionar um texto).
+      // Fecha só pelo ✕, por Cancelar/Salvar ou pela tecla Esc.
       className={cx(
         "m-auto w-[calc(100%-2rem)] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-navy/40",
         wide ? "max-w-4xl" : "max-w-xl",

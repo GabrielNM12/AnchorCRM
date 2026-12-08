@@ -1,32 +1,22 @@
 import { connection } from "next/server";
-import { mutate, readDb } from "@/lib/db";
+import { createContact, deleteContacts, listContacts } from "@/lib/data";
 import { handle, json, readBody } from "@/lib/http";
-import { sanitizeContact } from "@/lib/services";
+import { createClient } from "@/lib/supabase/server";
 
 export async function GET() {
   await connection();
-  return handle(async () => {
-    const db = await readDb();
-    const campaignsByContact: Record<string, { id: string; name: string }[]> = {};
-    const names = new Map(db.campaigns.map((c) => [c.id, c.name]));
-    for (const m of db.messages) {
-      (campaignsByContact[m.contactId] ??= []).push({ id: m.campaignId, name: names.get(m.campaignId) ?? "" });
-    }
-    const contacts = [...db.contacts]
-      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
-      .map((c) => ({ ...c, campaigns: campaignsByContact[c.id] ?? [] }));
-    return json(contacts);
-  });
+  return handle(async () => json(await listContacts(await createClient())));
 }
 
 export async function POST(req: Request) {
+  return handle(async () => json(await createContact(await createClient(), await readBody(req)), 201));
+}
+
+/** Exclusão em lote: { ids: string[] }. Os contatos saem também das campanhas. */
+export async function DELETE(req: Request) {
   return handle(async () => {
-    const body = await readBody(req);
-    const contact = await mutate((db) => {
-      const c = sanitizeContact(body);
-      db.contacts.push(c);
-      return c;
-    });
-    return json(contact, 201);
+    const body = await readBody<{ ids?: unknown }>(req);
+    const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+    return json({ deleted: await deleteContacts(await createClient(), ids) });
   });
 }

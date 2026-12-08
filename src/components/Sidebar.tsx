@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { cx } from "./ui";
 
 const NAV = [
@@ -82,8 +83,43 @@ function AiStatus() {
         {status.configured ? `${status.provider} conectado` : `${status.provider} não configurado`}
       </div>
       <p className="mt-0.5 text-white/50">
-        {status.configured ? `Modelo: ${status.model}` : "Defina ANTHROPIC_API_KEY no .env.local"}
+        {status.configured ? `Modelo: ${status.model}` : "Defina ANTHROPIC_API_KEY nas variáveis de ambiente"}
       </p>
+    </div>
+  );
+}
+
+function UserBox() {
+  const [me, setMe] = useState<{ name: string; email: string } | null>(null);
+  const router = useRouter();
+  useEffect(() => {
+    fetch("/api/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setMe)
+      .catch(() => setMe(null));
+  }, []);
+  const signOut = async () => {
+    await createClient().auth.signOut();
+    router.replace("/login");
+    router.refresh();
+  };
+  return (
+    <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-white/80">
+      <div className="min-w-0 flex-1">
+        {me && (
+          <>
+            <p className="truncate font-semibold text-white">{me.name || me.email}</p>
+            {me.name && <p className="truncate text-white/50">{me.email}</p>}
+          </>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={signOut}
+        className="shrink-0 rounded-md border border-white/15 px-2 py-1 font-medium text-white/80 hover:bg-white/10 hover:text-white"
+      >
+        Sair
+      </button>
     </div>
   );
 }
@@ -101,8 +137,11 @@ export function Sidebar() {
       <Suspense fallback={<NavLinks />}>
         <ActiveNav />
       </Suspense>
-      <div className="mt-auto hidden md:block">
-        <AiStatus />
+      <div className="mt-auto flex flex-col gap-2">
+        <div className="hidden md:block">
+          <AiStatus />
+        </div>
+        <UserBox />
       </div>
     </aside>
   );
