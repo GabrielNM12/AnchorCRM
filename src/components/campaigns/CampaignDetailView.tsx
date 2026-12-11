@@ -199,6 +199,8 @@ export function CampaignDetailView({ id }: { id: string }) {
     try {
       await api(`/api/campaigns/${id}`, { method: "DELETE" });
       toast("Campanha excluída");
+      // Fecha o modal de configurações antes de sair da tela
+      setSettings(null);
       router.push("/campanhas");
     } catch (e) {
       toast((e as Error).message, "error");

@@ -36,6 +36,9 @@ export function CampaignsView() {
     try {
       const c = await api<Campaign>("/api/campaigns", { method: "POST", body: draft });
       toast("Campanha criada");
+      // Fecha o modal antes de sair da tela (senão a próxima página fica bloqueada)
+      setDraft(null);
+      setSaving(false);
       router.push(`/campanhas/${c.id}`);
     } catch (e) {
       setError((e as Error).message);

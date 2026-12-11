@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -191,12 +192,28 @@ export function Modal({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const onCloseRef = useRef(onClose);
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
+  // O Next.js esconde (sem desmontar) a tela anterior ao navegar. Um modal que
+  // ficasse aberto nela continuaria bloqueando a página nova inteira, que parece
+  // travada. Por isso, quando a tela sai de cena, o modal é fechado.
+  useLayoutEffect(() => {
+    const d = ref.current;
+    return () => {
+      if (d?.open) {
+        d.close();
+        onCloseRef.current();
+      }
+    };
+  }, []);
   return (
     <dialog
       ref={ref}
