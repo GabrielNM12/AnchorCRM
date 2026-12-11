@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, ErrorBox, Field, Input } from "@/components/ui";
 import { authErrorMessage, safeNext } from "./messages";
 
 const LINK_ERRORS: Record<string, string> = {
-  link: "O link de confirmação expirou ou já foi usado. Entre com seu e-mail e senha, ou cadastre-se de novo.",
+  link: "O link do e-mail expirou ou já foi usado. Entre com seu e-mail e senha, ou peça um novo link.",
 };
 
 export function LoginForm() {
@@ -18,6 +18,15 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(LINK_ERRORS[params.get("erro") ?? ""] ?? null);
   const [busy, setBusy] = useState(false);
+
+  // Ao sair da página, não deixa a senha digitada guardada na tela
+  useLayoutEffect(
+    () => () => {
+      setPassword("");
+      setBusy(false);
+    },
+    [],
+  );
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +53,15 @@ export function LoginForm() {
       <Field label="E-mail" htmlFor="login-email">
         <Input id="login-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-      <Field label="Senha" htmlFor="login-password">
+      <Field
+        label="Senha"
+        htmlFor="login-password"
+        hint={
+          <Link href="/recuperar-senha" className="text-brand underline">
+            Esqueci minha senha
+          </Link>
+        }
+      >
         <Input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
       <Button type="submit" variant="primary" disabled={busy}>

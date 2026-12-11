@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, ErrorBox, Field, Input } from "@/components/ui";
 import { authErrorMessage } from "./messages";
@@ -16,6 +16,31 @@ export function SignUpForm() {
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const router = useRouter();
+
+  const reset = () => {
+    setName("");
+    setEmail("");
+    setPassword("");
+    setConfirm("");
+    setError(null);
+    setBusy(false);
+    setSentTo(null);
+  };
+
+  // O Next.js guarda o estado da página ao navegar para outra tela.
+  // Limpa tudo quando a página sai de cena, para o próximo cadastro começar do zero.
+  useLayoutEffect(
+    () => () => {
+      setName("");
+      setEmail("");
+      setPassword("");
+      setConfirm("");
+      setError(null);
+      setBusy(false);
+      setSentTo(null);
+    },
+    [],
+  );
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,9 +81,14 @@ export function SignUpForm() {
         <p className="text-sm text-muted">
           Depois disso, o responsável pela ferramenta vai liberar seu acesso. Você recebe a liberação ao entrar de novo.
         </p>
-        <Link href="/login" className="mt-2 text-sm font-medium text-brand underline">
-          Ir para o login
-        </Link>
+        <div className="mt-2 flex flex-col gap-2">
+          <Button variant="primary" onClick={() => router.push("/login")}>
+            Ir para o login
+          </Button>
+          <Button variant="ghost" onClick={reset}>
+            Criar outra conta
+          </Button>
+        </div>
       </div>
     );
   }

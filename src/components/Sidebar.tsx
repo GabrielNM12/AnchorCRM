@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { cx } from "./ui";
+import { sendPasswordResetEmail } from "./auth/password";
+import { authErrorMessage } from "./auth/messages";
+import { cx, useToast } from "./ui";
 
 const NAV = [
   {
@@ -91,7 +93,9 @@ function AiStatus() {
 
 function UserBox() {
   const [me, setMe] = useState<{ name: string; email: string } | null>(null);
+  const [sending, setSending] = useState(false);
   const router = useRouter();
+  const toast = useToast();
   useEffect(() => {
     fetch("/api/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -103,23 +107,32 @@ function UserBox() {
     router.replace("/login");
     router.refresh();
   };
+  const changePassword = async () => {
+    if (!me?.email) return;
+    setSending(true);
+    const { error } = await sendPasswordResetEmail(me.email);
+    setSending(false);
+    if (error) toast(authErrorMessage(error.message), "error");
+    else toast(`Enviamos para ${me.email} um link para alterar a senha.`);
+  };
+  const btn =
+    "shrink-0 rounded-md border border-white/15 px-2 py-1 font-medium text-white/80 hover:bg-white/10 hover:text-white disabled:opacity-50";
   return (
-    <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-white/80">
-      <div className="min-w-0 flex-1">
-        {me && (
-          <>
-            <p className="truncate font-semibold text-white">{me.name || me.email}</p>
-            {me.name && <p className="truncate text-white/50">{me.email}</p>}
-          </>
-        )}
+    <div className="flex flex-col gap-2 rounded-lg px-3 py-2 text-xs text-white/80">
+      {me && (
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-white">{me.name || me.email}</p>
+          {me.name && <p className="truncate text-white/50">{me.email}</p>}
+        </div>
+      )}
+      <div className="flex gap-2">
+        <button type="button" onClick={changePassword} disabled={!me?.email || sending} className={btn}>
+          {sending ? "Enviando…" : "Alterar senha"}
+        </button>
+        <button type="button" onClick={signOut} className={btn}>
+          Sair
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={signOut}
-        className="shrink-0 rounded-md border border-white/15 px-2 py-1 font-medium text-white/80 hover:bg-white/10 hover:text-white"
-      >
-        Sair
-      </button>
     </div>
   );
 }

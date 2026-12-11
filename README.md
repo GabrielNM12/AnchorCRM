@@ -5,7 +5,7 @@ Ferramenta para reativar contatos antigos pelo WhatsApp com mensagens personaliz
 - **Campanhas**: agrupe contatos, gere uma mensagem por pessoa, escolha o perfil que envia e acompanhe o status (pendente, enviado, respondeu, reunião marcada, sem interesse).
 - **Contatos**: a base de leads, com importação de planilhas Excel (.xlsx, com escolha de aba) ou CSV, detecção de duplicados por telefone ou e-mail e colunas extras guardadas como contexto.
 - **Perfis**: quem envia as mensagens, com papel, história com os contatos, jeito de escrever e exemplo de mensagem. A IA escreve na voz do perfil escolhido.
-- **Acesso**: login com e-mail e senha. Qualquer pessoa pode se cadastrar, mas só usa a ferramenta depois que o responsável liberar o cadastro no Supabase.
+- **Acesso**: login com e-mail e senha, recuperação de senha por e-mail e aviso por e-mail ao admin a cada novo cadastro. Qualquer pessoa pode se cadastrar, mas só usa a ferramenta depois que o responsável liberar o cadastro no Supabase.
 
 O envio é manual: o botão **Abrir no WhatsApp** abre a conversa (`wa.me`) com o texto pronto, e a pessoa só confere e envia. Isso evita bloqueio do número e garante revisão humana.
 
@@ -14,9 +14,15 @@ O envio é manual: o botão **Abrir no WhatsApp** abre a conversa (`wa.me`) com 
 1. Crie um projeto em https://supabase.com.
 2. Abra **SQL Editor > New query**, cole todo o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**. O script pode ser rodado de novo depois sem apagar dados.
 3. Em **Authentication > URL Configuration**:
-   - **Site URL**: `http://localhost:3000` (troque pelo endereço da Vercel quando publicar).
-   - **Redirect URLs**: adicione `http://localhost:3000/**` e, depois do deploy, `https://SEU-PROJETO.vercel.app/**`.
+   - **Site URL**: `https://anchor-crm-blush.vercel.app` (o endereço publicado).
+   - **Redirect URLs**: adicione `https://anchor-crm-blush.vercel.app/**` e `http://localhost:3000/**`.
+   Sem isso, os links dos e-mails (confirmação de cadastro e troca de senha) caem no localhost: o Supabase só manda para endereços dessa lista e, fora dela, usa a Site URL.
 4. Confirmação de e-mail (opcional): em **Authentication > Sign In / Providers > Email**, a opção **Confirm email** vem ligada. Com ela, a pessoa precisa clicar no link do e-mail antes de pedir acesso. Como você já libera cada cadastro manualmente, pode desligar se preferir.
+
+5. Links que funcionam em outro aparelho (recomendado): por padrão, o link do e-mail só funciona no mesmo navegador em que a pessoa se cadastrou ou pediu a troca de senha. Para funcionar em qualquer aparelho (ex.: cadastro no computador, e-mail aberto no celular), em **Authentication > Emails** troque o link destes modelos:
+   - **Confirm signup**: `<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email&next=/aguardando-aprovacao">Confirmar e-mail</a>`
+   - **Reset Password**: `<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/nova-senha">Criar nova senha</a>`
+6. Limite de e-mails: o envio padrão do Supabase manda poucos e-mails por hora e serve para testes. Para uso real, configure um SMTP próprio em **Authentication > Emails > SMTP Settings** (a Resend, usada no aviso ao admin, também oferece SMTP).
 
 ## 2. Rodar no computador
 
@@ -52,6 +58,28 @@ Para tirar o acesso, volte **approved** para `false`. O primeiro cadastro (o seu
 
 Todos os usuários aprovados veem e editam os mesmos dados (perfis, contatos e campanhas).
 
+### Aviso por e-mail de novos cadastros
+
+Cada cadastro novo manda um e-mail ao admin avisando que há alguém para liberar. O aviso sai do próprio Supabase (gatilho na tabela `app_users`) pela [Resend](https://resend.com):
+
+1. Crie uma conta na Resend e gere uma API key. Sem configurar domínio, a Resend entrega no e-mail do dono da conta: use esse e-mail como admin.
+2. No SQL Editor, rode [`supabase/notificar-admin.sql`](supabase/notificar-admin.sql).
+3. Numa nova consulta, guarde as configurações no Vault (troque os valores):
+   ```sql
+   select vault.create_secret('re_SUA_CHAVE_DA_RESEND', 'anchorcrm_resend_api_key');
+   select vault.create_secret('voce@exemplo.com', 'anchorcrm_admin_email');
+   select vault.create_secret('https://anchor-crm-blush.vercel.app', 'anchorcrm_app_url');
+   ```
+   Vários admins: separe por vírgula. Com domínio verificado na Resend, defina também `anchorcrm_email_from` (ex.: `AnchorCRM <avisos@seudominio.com>`).
+
+Sem essas configurações o cadastro funciona normalmente, só o aviso não sai. Para ver os últimos envios: `select * from net._http_response order by created desc limit 10;`
+
+### Trocar a senha
+
+- Na tela de login, **Esqueci minha senha** envia um link por e-mail.
+- Dentro da ferramenta, **Alterar senha** (barra lateral) envia o mesmo link para o e-mail de quem está logado.
+- O link abre **/nova-senha**, onde a pessoa define a senha nova. Tudo pelo Supabase Auth.
+
 ## 4. Migrar os dados locais (uma vez)
 
 Se você já usava a versão anterior, os dados estão em `data/anchorcrm.json`. Para levá-los ao Supabase:
@@ -69,7 +97,7 @@ O script mantém os mesmos ids, então pode ser rodado de novo sem duplicar. O a
 2. Na Vercel: **Add New > Project**, importe o repositório `AnchorCRM`. O framework (Next.js) é detectado sozinho.
 3. Em **Environment Variables**, cadastre `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` (os mesmos valores do `.env.local`, sem a `SUPABASE_SECRET_KEY`). Cadastre antes do primeiro deploy: as variáveis `NEXT_PUBLIC_` entram no build.
 4. Clique em **Deploy**.
-5. Volte ao Supabase (**Authentication > URL Configuration**) e coloque o endereço da Vercel em **Site URL** e em **Redirect URLs** (`https://SEU-PROJETO.vercel.app/**`). Sem isso, o link de confirmação do e-mail aponta para o localhost.
+5. Volte ao Supabase (**Authentication > URL Configuration**) e confira o endereço da Vercel em **Site URL** e em **Redirect URLs** (passo 3 da seção 1). Sem isso, os links dos e-mails apontam para o localhost.
 
 A geração de mensagens usa até 60 segundos por chamada (`maxDuration`), dentro do limite do plano gratuito da Vercel.
 

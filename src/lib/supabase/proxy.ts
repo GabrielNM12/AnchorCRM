@@ -3,8 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { MISSING_ENV_MESSAGE, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, supabaseConfigured } from "./env";
 
 /** Páginas abertas para quem não está logado. */
-const PUBLIC_PATHS = ["/login", "/cadastro", "/auth"];
+const PUBLIC_PATHS = ["/login", "/cadastro", "/auth", "/recuperar-senha", "/nova-senha"];
 const PENDING_PATH = "/aguardando-aprovacao";
+/** Páginas que qualquer pessoa logada pode abrir, mesmo sem acesso liberado. */
+const ANY_USER_PATHS = [PENDING_PATH, "/recuperar-senha", "/nova-senha"];
 
 const startsWithAny = (path: string, list: string[]) =>
   list.some((p) => path === p || path.startsWith(p + "/"));
@@ -76,7 +78,7 @@ export async function updateSession(request: NextRequest) {
   const approved = Boolean(me?.approved);
 
   if (!approved) {
-    if (path === PENDING_PATH) return response;
+    if (startsWithAny(path, ANY_USER_PATHS)) return response;
     return isApi ? json(403, "Seu cadastro ainda não foi liberado.") : redirect(PENDING_PATH);
   }
 

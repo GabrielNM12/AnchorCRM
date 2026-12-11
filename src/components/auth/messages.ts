@@ -9,6 +9,10 @@ export function authErrorMessage(message: string): string {
   if (m.includes("invalid email") || m.includes("unable to validate email")) return "E-mail inválido.";
   if (m.includes("signups not allowed")) return "Novos cadastros estão desativados no Supabase.";
   if (m.includes("failed to fetch") || m.includes("network")) return "Sem conexão com o servidor. Confira sua internet.";
+  if (m.includes("should be different from the old password")) return "A nova senha precisa ser diferente da atual.";
+  if (m.includes("auth session missing") || m.includes("session_not_found")) return "O link expirou ou já foi usado. Peça um novo.";
+  if (m.includes("password should contain") || m.includes("weak password")) return "A senha não atende às regras de segurança. Use letras, números e símbolos.";
+  if (m.includes("for security purposes")) return "Aguarde alguns segundos antes de pedir outro link.";
   return message;
 }
 
